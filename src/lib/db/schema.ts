@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { normalizeUsageRecords } from "@/lib/ingest/normalize";
@@ -176,6 +177,17 @@ function resolveDataFilePath(): string {
   );
 }
 
+function resolveWritableDbPath(): string {
+  const localDir = path.join(process.cwd(), "data");
+  try {
+    fs.mkdirSync(localDir, { recursive: true });
+    fs.accessSync(localDir, fs.constants.W_OK);
+    return path.join(localDir, "ops.db");
+  } catch {
+    return path.join(os.tmpdir(), "ops.db");
+  }
+}
+
 /**
  * Returns a ready-to-query SQLite database instance, automatically seeding or
  * refreshing from service-usage.json whenever the source file changes.
@@ -189,8 +201,7 @@ export function getDb(): DatabaseSync {
     return cachedDb;
   }
 
-  const dbPath = path.join(process.cwd(), "data", "ops.db");
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const dbPath = resolveWritableDbPath();
   const db = new DatabaseSync(dbPath);
   initializeSchema(db);
 
